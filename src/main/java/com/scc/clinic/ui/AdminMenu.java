@@ -1,7 +1,9 @@
 package com.scc.clinic.ui;
 
-import com.scc.clinic.dao.LogDao;
+import com.scc.clinic.dao.ActivityLogDao;
+import com.scc.clinic.dao.MedicineDao;
 import com.scc.clinic.dao.UserDao;
+import com.scc.clinic.model.ActivityLog;
 import com.scc.clinic.model.User;
 
 import java.sql.SQLException;
@@ -11,14 +13,16 @@ import java.util.Scanner;
 public class AdminMenu {
     private User user;
     private UserDao userDao;
-    private LogDao logDao;
+    private ActivityLogDao activityLogDao;
+    private MedicineDao medicineDao;
     private Scanner scanner;
     private InputHelper input;
 
-    public AdminMenu(User user, UserDao userDao, LogDao logDao, Scanner scanner) {
+    public AdminMenu(User user, UserDao userDao, ActivityLogDao activityLogDao, MedicineDao medicineDao, Scanner scanner) {
         this.user = user;
         this.userDao = userDao;
-        this.logDao = logDao;
+        this.activityLogDao = activityLogDao;
+        this.medicineDao = medicineDao;
         this.scanner = scanner;
         this.input = new InputHelper(scanner);
     }
@@ -34,7 +38,7 @@ public class AdminMenu {
             System.out.println("  [4] Update User Role and Status");
             System.out.println("  [5] Manage Medicines");
             System.out.println("  [6] View Reports");
-            System.out.println("  [7] View Activity Logs");
+            System.out.println("  [7] View System Audit Logs");
             System.out.println("  [8] View My Profile");
             System.out.println("  [0] Logout");
 
@@ -53,12 +57,16 @@ public class AdminMenu {
                 case 4:
                     updateUser();
                     break;
+                case 5:
+                    new MedicineMenu(user, medicineDao, activityLogDao, scanner).show();
+                    break;
+                case 7:
+                    auditLogs();
+                    break;
                 case 8:
                     viewProfile();
                     break;
                 case 0:
-                    logDao.addLog(user.id(), "LOGOUT", user.username(), "User logged out");
-                    System.out.println("\nLogged out successfully.");
                     loggedIn = false;
                     break;
                 default:
@@ -125,8 +133,8 @@ public class AdminMenu {
             if (target == null) {
                 System.out.println("\nUser ID " + userId + " is not in the pending list.");
             } else if (userDao.approveUser(userId)) {
-                logDao.addLog(user.id(), "UPDATE", user.username(), userId,
-                        "Approved " + target.role() + " account: " + target.username());
+                activityLogDao.logAction(user.id(), "USER_APPROVED",
+                        "Admin " + user.id() + " approved User " + userId);
                 System.out.println("\nSuccess! " + target.username() + " (ID " + userId + ") is now APPROVED.");
             } else {
                 System.out.println("\nApproval failed. Please try again.");
@@ -187,9 +195,8 @@ public class AdminMenu {
             }
 
             if (userDao.updateUserRoleAndStatus(userId, newRole, newStatus)) {
-                logDao.addLog(user.id(), "UPDATE", user.username(), userId,
-                        "Updated " + target.username() + ": " + target.role() + "/" + target.status()
-                        + " to " + newRole + "/" + newStatus);
+                activityLogDao.logAction(user.id(), "USER_UPDATED",
+                        "Admin " + user.id() + ": User " + userId + " to " + newRole + "/" + newStatus);
                 System.out.println("\nSuccess! " + target.username() + " (ID " + userId + ") is now "
                         + newRole + " and " + newStatus + ".");
             } else {
@@ -239,6 +246,113 @@ public class AdminMenu {
             }
             System.out.println("  Invalid status. Please enter APPROVED or PENDING.");
         }
+    }
+
+    private void auditLogs() {
+        boolean running = true;
+
+        while (running) {
+            input.printHeader("SYSTEM AUDIT LOGS");
+            System.out.println("  [1] View All System Logs");
+            System.out.println("  [2] Filter Logs by User ID");
+            System.out.println("  [3] Clear All Logs");
+            System.out.println("  [0] Back");
+
+            int choice = input.readNumber("\nEnter choice: ", 0, 3);
+
+            switch (choice) {
+                case 1:
+                    viewAllLogs();
+                    break;
+                case 2:
+                    filterLogsByUser();
+                    break;
+                case 3:
+                    clearLogs();
+                    break;
+                case 0:
+                    running = false;
+                    break;
+            }
+        }
+    }
+
+    private void viewAllLogs() {
+        input.printHeader("ALL SYSTEM LOGS");
+        try {
+            List<ActivityLog> logs = activityLogDao.getAllLogs();
+            if (logs.isEmpty()) {
+                System.out.println("  No logs recorded yet.");
+            } else {
+                printLogTable(logs);
+            }
+        } catch (SQLException e) {
+            System.out.println("Error: " + e.getMessage());
+        }
+        input.pause();
+    }
+
+    private void filterLogsByUser() {
+        input.printHeader("FILTER LOGS BY USER ID");
+        int userId = readIntInput("Enter User ID (0 to cancel): ");
+        if (userId == 0) {
+            System.out.println("\nFilter cancelled.");
+            input.pause();
+            return;
+        }
+
+        try {
+            List<ActivityLog> logs = activityLogDao.getLogsByUserId(userId);
+            if (logs.isEmpty()) {
+                System.out.println("\nNo logs found for User ID " + userId + ".");
+            } else {
+                System.out.println();
+                printLogTable(logs);
+            }
+        } catch (SQLException e) {
+            System.out.println("Error: " + e.getMessage());
+        }
+        input.pause();
+    }
+
+    private void clearLogs() {
+        input.printHeader("CLEAR ALL LOGS");
+        System.out.print("Type YES to delete all logs (anything else cancels): ");
+        String answer = scanner.nextLine().trim();
+
+        if (!answer.equals("YES")) {
+            System.out.println("\nClear cancelled. No logs were deleted.");
+            input.pause();
+            return;
+        }
+
+        try {
+            int deleted = activityLogDao.clearAllLogs();
+            activityLogDao.logAction(user.id(), "LOGS_CLEARED",
+                    "Admin " + user.id() + " cleared " + deleted + " logs");
+            System.out.println("\n" + deleted + " log(s) deleted.");
+        } catch (SQLException e) {
+            System.out.println("Error: " + e.getMessage());
+        }
+        input.pause();
+    }
+
+    private void printLogTable(List<ActivityLog> logs) {
+        String border = "+-------+----------+--------------------+-------------------------------------+----------------------+";
+        System.out.println(border);
+        System.out.println(String.format("| %-5s | %-8s | %-18s | %-35s | %-20s |",
+                "ID", "USER ID", "ACTION TYPE", "DESCRIPTION", "TIMESTAMP"));
+        System.out.println(border);
+        for (ActivityLog log : logs) {
+            String description = log.description();
+            if (description.length() > 35) {
+                description = description.substring(0, 32) + "...";
+            }
+            System.out.println(String.format("| %-5s | %-8s | %-18s | %-35s | %-20s |",
+                    log.id(), log.userId(), log.actionType(), description, log.timestamp()));
+        }
+        System.out.println(border);
+        System.out.println("  Total: " + logs.size());
     }
 
     private void printUserTable(List<User> users) {

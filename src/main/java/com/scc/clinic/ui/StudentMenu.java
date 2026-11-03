@@ -1,6 +1,5 @@
 package com.scc.clinic.ui;
 
-import com.scc.clinic.dao.LogDao;
 import com.scc.clinic.dao.UserDao;
 import com.scc.clinic.model.User;
 
@@ -10,13 +9,11 @@ import java.util.Scanner;
 public class StudentMenu {
     private User user;
     private UserDao userDao;
-    private LogDao logDao;
     private InputHelper input;
 
-    public StudentMenu(User user, UserDao userDao, LogDao logDao, Scanner scanner) {
+    public StudentMenu(User user, UserDao userDao, Scanner scanner) {
         this.user = user;
         this.userDao = userDao;
-        this.logDao = logDao;
         this.input = new InputHelper(scanner);
     }
 
@@ -33,8 +30,6 @@ public class StudentMenu {
             int choice = input.readNumber("\nEnter choice: ", 0, 3);
 
             if (choice == 0) {
-                logDao.addLog(user.id(), "LOGOUT", user.username(), "User logged out");
-                System.out.println("\nLogged out successfully.");
                 loggedIn = false;
             } else if (choice == 3) {
                 viewProfile();

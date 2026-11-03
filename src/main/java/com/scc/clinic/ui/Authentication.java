@@ -1,6 +1,7 @@
 package com.scc.clinic.ui;
 
-import com.scc.clinic.dao.LogDao;
+import com.scc.clinic.dao.ActivityLogDao;
+import com.scc.clinic.dao.MedicineDao;
 import com.scc.clinic.dao.UserDao;
 import com.scc.clinic.model.User;
 
@@ -9,13 +10,15 @@ import java.util.Scanner;
 
 public class Authentication {
     private UserDao userDao;
-    private LogDao logDao;
+    private ActivityLogDao activityLogDao;
+    private MedicineDao medicineDao;
     private Scanner scanner;
     private InputHelper input;
 
-    public Authentication(UserDao userDao, LogDao logDao, Scanner scanner) {
+    public Authentication(UserDao userDao, ActivityLogDao activityLogDao, MedicineDao medicineDao, Scanner scanner) {
         this.userDao = userDao;
-        this.logDao = logDao;
+        this.activityLogDao = activityLogDao;
+        this.medicineDao = medicineDao;
         this.scanner = scanner;
         this.input = new InputHelper(scanner);
     }
@@ -92,7 +95,8 @@ public class Authentication {
 
             userDao.register(fullName, username, password, role);
             User newUser = userDao.findByUsername(username);
-            logDao.addLog(newUser.id(), "ADD", username, "Registered new " + role + " account");
+            activityLogDao.logAction(newUser.id(), "USER_REGISTERED",
+                    "User " + username + " (ID: " + newUser.id() + ") registered.");
 
             System.out.println("\nAccount registered! Status: PENDING");
             System.out.println("Please wait for the Admin to approve your account.");
@@ -114,25 +118,28 @@ public class Authentication {
 
             if (user == null) {
                 User existing = userDao.findByUsername(username);
-                Integer accountId = null;
                 if (existing != null) {
-                    accountId = existing.id();
+                    activityLogDao.logAction(existing.id(), "LOGIN_FAILED",
+                            "Wrong password for " + existing.username() + " (ID: " + existing.id() + ").");
                 }
-                logDao.addLog(accountId, "LOGIN", username, "Failed login");
                 System.out.println("\nInvalid username or password.");
                 input.pause();
             } else if (user.status().equals("PENDING")) {
-                logDao.addLog(user.id(), "LOGIN", username, "Blocked: account is PENDING");
+                activityLogDao.logAction(user.id(), "LOGIN_BLOCKED",
+                        "User " + user.username() + " (ID: " + user.id() + ") is PENDING.");
                 System.out.println("\nYour account is still PENDING. Please wait for the Admin to approve it.");
                 input.pause();
             } else if (user.status().equals("INACTIVE")) {
-                logDao.addLog(user.id(), "LOGIN", username, "Blocked: account is INACTIVE");
+                activityLogDao.logAction(user.id(), "LOGIN_BLOCKED",
+                        "User " + user.username() + " (ID: " + user.id() + ") is INACTIVE.");
                 System.out.println("\nYour account is deactivated. Please contact the Admin.");
                 input.pause();
             } else {
-                logDao.addLog(user.id(), "LOGIN", username, "Login successful");
+                activityLogDao.logAction(user.id(), "LOGIN",
+                        "User " + user.username() + " (ID: " + user.id() + ") logged in.");
                 System.out.println("\nLogin successful! Welcome, " + user.fullName() + "!");
                 openMenu(user);
+                logout(user);
             }
         } catch (SQLException e) {
             System.out.println("Error: " + e.getMessage());
@@ -142,11 +149,17 @@ public class Authentication {
 
     private void openMenu(User user) {
         if (user.role().equals("ADMIN")) {
-            new AdminMenu(user, userDao, logDao, scanner).show();
+            new AdminMenu(user, userDao, activityLogDao, medicineDao, scanner).show();
         } else if (user.role().equals("NURSE")) {
-            new NurseMenu(user, userDao, logDao, scanner).show();
+            new NurseMenu(user, userDao, activityLogDao, medicineDao, scanner).show();
         } else {
-            new StudentMenu(user, userDao, logDao, scanner).show();
+            new StudentMenu(user, userDao, scanner).show();
         }
+    }
+
+    private void logout(User user) {
+        activityLogDao.logAction(user.id(), "LOGOUT",
+                "User " + user.username() + " (ID: " + user.id() + ") logged out.");
+        System.out.println("\nLogged out successfully.");
     }
 }

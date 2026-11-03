@@ -1,6 +1,7 @@
 package com.scc.clinic.ui;
 
-import com.scc.clinic.dao.LogDao;
+import com.scc.clinic.dao.ActivityLogDao;
+import com.scc.clinic.dao.MedicineDao;
 import com.scc.clinic.dao.UserDao;
 import com.scc.clinic.model.User;
 
@@ -10,13 +11,17 @@ import java.util.Scanner;
 public class NurseMenu {
     private User user;
     private UserDao userDao;
-    private LogDao logDao;
+    private ActivityLogDao activityLogDao;
+    private MedicineDao medicineDao;
+    private Scanner scanner;
     private InputHelper input;
 
-    public NurseMenu(User user, UserDao userDao, LogDao logDao, Scanner scanner) {
+    public NurseMenu(User user, UserDao userDao, ActivityLogDao activityLogDao, MedicineDao medicineDao, Scanner scanner) {
         this.user = user;
         this.userDao = userDao;
-        this.logDao = logDao;
+        this.activityLogDao = activityLogDao;
+        this.medicineDao = medicineDao;
+        this.scanner = scanner;
         this.input = new InputHelper(scanner);
     }
 
@@ -27,7 +32,7 @@ public class NurseMenu {
             input.printHeader("NURSE MENU - " + user.fullName());
             System.out.println("  [1] Record Clinic Visit");
             System.out.println("  [2] Search Student Visit History");
-            System.out.println("  [3] Medicine Stock List");
+            System.out.println("  [3] Manage Medicine Stock");
             System.out.println("  [4] View Reports");
             System.out.println("  [5] View My Profile");
             System.out.println("  [0] Logout");
@@ -35,9 +40,9 @@ public class NurseMenu {
             int choice = input.readNumber("\nEnter choice: ", 0, 5);
 
             if (choice == 0) {
-                logDao.addLog(user.id(), "LOGOUT", user.username(), "User logged out");
-                System.out.println("\nLogged out successfully.");
                 loggedIn = false;
+            } else if (choice == 3) {
+                new MedicineMenu(user, medicineDao, activityLogDao, scanner).show();
             } else if (choice == 5) {
                 viewProfile();
             } else {

@@ -1,7 +1,8 @@
 package com.scc.clinic;
 
+import com.scc.clinic.dao.ActivityLogDao;
 import com.scc.clinic.dao.DatabaseInitializer;
-import com.scc.clinic.dao.LogDao;
+import com.scc.clinic.dao.MedicineDao;
 import com.scc.clinic.dao.UserDao;
 import com.scc.clinic.ui.Authentication;
 
@@ -12,10 +13,11 @@ public class Main {
         DatabaseInitializer.initialize();
 
         UserDao userDao = new UserDao();
-        LogDao logDao = new LogDao();
+        ActivityLogDao activityLogDao = new ActivityLogDao();
+        MedicineDao medicineDao = new MedicineDao();
         Scanner scanner = new Scanner(System.in);
 
-        Authentication auth = new Authentication(userDao, logDao, scanner);
+        Authentication auth = new Authentication(userDao, activityLogDao, medicineDao, scanner);
         auth.start();
 
         scanner.close();

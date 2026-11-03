@@ -72,17 +72,14 @@ public class DatabaseInitializer {
                     FOREIGN KEY (m_id) REFERENCES tbl_medicines(m_id)
                 )""";
 
-        String logs = """
-                CREATE TABLE IF NOT EXISTS tbl_logs (
-                    l_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    a_id INTEGER,
-                    l_action TEXT NOT NULL,
-                    l_username_entered TEXT,
-                    l_table_affected TEXT,
-                    l_record_id INTEGER,
-                    l_details TEXT,
-                    l_timestamp TEXT DEFAULT CURRENT_TIMESTAMP,
-                    FOREIGN KEY (a_id) REFERENCES tbl_accounts(a_id)
+        String activityLogs = """
+                CREATE TABLE IF NOT EXISTS tbl_activity_logs (
+                    al_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    a_id INTEGER NOT NULL,
+                    al_action_type TEXT NOT NULL,
+                    al_description TEXT NOT NULL,
+                    al_timestamp TEXT DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (a_id) REFERENCES tbl_accounts(a_id) ON DELETE CASCADE
                 )""";
 
         try (Connection conn = DatabaseConnection.getConnection()) {
@@ -91,7 +88,7 @@ public class DatabaseInitializer {
             createTable(conn, medicines);
             createTable(conn, visits);
             createTable(conn, dispensed);
-            createTable(conn, logs);
+            createTable(conn, activityLogs);
             addDefaultAdmin(conn);
             System.out.println("Database initialized.");
         } catch (SQLException e) {
