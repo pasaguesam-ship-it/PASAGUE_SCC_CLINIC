@@ -1,6 +1,7 @@
 package com.scc.clinic.dao;
 
 import com.scc.clinic.model.ActivityLog;
+import com.scc.clinic.util.DateTimeUtil;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -12,13 +13,14 @@ import java.util.List;
 public class ActivityLogDao {
 
     public void logAction(int userId, String actionType, String description) {
-        String sql = "INSERT INTO tbl_activity_logs (a_id, al_action_type, al_description) VALUES (?, ?, ?)";
+        String sql = "INSERT INTO tbl_activity_logs (a_id, al_action_type, al_description, al_timestamp) VALUES (?, ?, ?, ?)";
 
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, userId);
             ps.setString(2, actionType);
             ps.setString(3, description);
+            ps.setString(4, DateTimeUtil.now());
             ps.executeUpdate();
         } catch (SQLException e) {
             System.out.println("Could not save log: " + e.getMessage());

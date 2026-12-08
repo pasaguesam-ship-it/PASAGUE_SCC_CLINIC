@@ -64,6 +64,48 @@ public class MedicineDao {
         }
     }
 
+    public List<Medicine> getDispensableMedicines() throws SQLException {
+        String sql = "SELECT * FROM tbl_medicines WHERE m_status = ? AND m_quantity > 0 AND m_expiry_date >= date('now', 'localtime') ORDER BY m_id";
+        return getMedicines(sql, "AVAILABLE");
+    }
+
+    public List<Medicine> getLowStockMedicines() throws SQLException {
+        String sql = "SELECT * FROM tbl_medicines WHERE m_status = ? AND m_quantity <= m_reorder_level ORDER BY m_quantity, m_id";
+        return getMedicines(sql, "AVAILABLE");
+    }
+
+    public List<Medicine> getExpiringMedicines() throws SQLException {
+        String sql = "SELECT * FROM tbl_medicines WHERE m_status = ? AND m_expiry_date <= date('now', 'localtime', '+30 days') ORDER BY m_expiry_date, m_id";
+        return getMedicines(sql, "AVAILABLE");
+    }
+
+    public boolean restockMedicine(int medicineId, int amount) throws SQLException {
+        String sql = "UPDATE tbl_medicines SET m_quantity = m_quantity + ? WHERE m_id = ?";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, amount);
+            ps.setInt(2, medicineId);
+            int rows = ps.executeUpdate();
+            return rows > 0;
+        }
+    }
+
+    private List<Medicine> getMedicines(String sql, String status) throws SQLException {
+        List<Medicine> medicines = new ArrayList<>();
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, status);
+            ResultSet rs = ps.executeQuery();
+            while (rs.next()) {
+                medicines.add(toMedicine(rs));
+            }
+            rs.close();
+        }
+        return medicines;
+    }
+
     private Medicine toMedicine(ResultSet rs) throws SQLException {
         return new Medicine(
                 rs.getInt("m_id"),

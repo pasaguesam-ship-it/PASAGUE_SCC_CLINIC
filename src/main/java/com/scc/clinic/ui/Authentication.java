@@ -2,8 +2,11 @@ package com.scc.clinic.ui;
 
 import com.scc.clinic.dao.ActivityLogDao;
 import com.scc.clinic.dao.MedicineDao;
+import com.scc.clinic.dao.StudentDao;
 import com.scc.clinic.dao.UserDao;
+import com.scc.clinic.dao.VisitDao;
 import com.scc.clinic.model.User;
+import com.scc.clinic.util.InputHelper;
 
 import java.sql.SQLException;
 import java.util.Scanner;
@@ -12,13 +15,18 @@ public class Authentication {
     private UserDao userDao;
     private ActivityLogDao activityLogDao;
     private MedicineDao medicineDao;
+    private StudentDao studentDao;
+    private VisitDao visitDao;
     private Scanner scanner;
     private InputHelper input;
 
-    public Authentication(UserDao userDao, ActivityLogDao activityLogDao, MedicineDao medicineDao, Scanner scanner) {
+    public Authentication(UserDao userDao, ActivityLogDao activityLogDao, MedicineDao medicineDao,
+                          StudentDao studentDao, VisitDao visitDao, Scanner scanner) {
         this.userDao = userDao;
         this.activityLogDao = activityLogDao;
         this.medicineDao = medicineDao;
+        this.studentDao = studentDao;
+        this.visitDao = visitDao;
         this.scanner = scanner;
         this.input = new InputHelper(scanner);
     }
@@ -149,11 +157,11 @@ public class Authentication {
 
     private void openMenu(User user) {
         if (user.role().equals("ADMIN")) {
-            new AdminMenu(user, userDao, activityLogDao, medicineDao, scanner).show();
+            new AdminMenu(user, userDao, activityLogDao, medicineDao, visitDao, scanner).show();
         } else if (user.role().equals("NURSE")) {
-            new NurseMenu(user, userDao, activityLogDao, medicineDao, scanner).show();
+            new NurseMenu(user, userDao, activityLogDao, medicineDao, studentDao, visitDao, scanner).show();
         } else {
-            new StudentMenu(user, userDao, scanner).show();
+            new StudentMenu(user, userDao, studentDao, visitDao, activityLogDao, scanner).show();
         }
     }
 

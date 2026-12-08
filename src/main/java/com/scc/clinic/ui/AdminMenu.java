@@ -3,8 +3,10 @@ package com.scc.clinic.ui;
 import com.scc.clinic.dao.ActivityLogDao;
 import com.scc.clinic.dao.MedicineDao;
 import com.scc.clinic.dao.UserDao;
+import com.scc.clinic.dao.VisitDao;
 import com.scc.clinic.model.ActivityLog;
 import com.scc.clinic.model.User;
+import com.scc.clinic.util.InputHelper;
 
 import java.sql.SQLException;
 import java.util.List;
@@ -15,14 +17,17 @@ public class AdminMenu {
     private UserDao userDao;
     private ActivityLogDao activityLogDao;
     private MedicineDao medicineDao;
+    private VisitDao visitDao;
     private Scanner scanner;
     private InputHelper input;
 
-    public AdminMenu(User user, UserDao userDao, ActivityLogDao activityLogDao, MedicineDao medicineDao, Scanner scanner) {
+    public AdminMenu(User user, UserDao userDao, ActivityLogDao activityLogDao, MedicineDao medicineDao,
+                     VisitDao visitDao, Scanner scanner) {
         this.user = user;
         this.userDao = userDao;
         this.activityLogDao = activityLogDao;
         this.medicineDao = medicineDao;
+        this.visitDao = visitDao;
         this.scanner = scanner;
         this.input = new InputHelper(scanner);
     }
@@ -60,6 +65,9 @@ public class AdminMenu {
                 case 5:
                     new MedicineMenu(user, medicineDao, activityLogDao, scanner).show();
                     break;
+                case 6:
+                    new ReportView(visitDao, medicineDao, scanner).show();
+                    break;
                 case 7:
                     auditLogs();
                     break;
@@ -68,10 +76,6 @@ public class AdminMenu {
                     break;
                 case 0:
                     loggedIn = false;
-                    break;
-                default:
-                    System.out.println("\nThis feature is not available yet.");
-                    input.pause();
                     break;
             }
         }
@@ -236,15 +240,15 @@ public class AdminMenu {
 
     private String readValidStatus() {
         while (true) {
-            System.out.print("Enter new status (APPROVED, PENDING) or 0 to cancel: ");
+            System.out.print("Enter new status (APPROVED, PENDING, INACTIVE) or 0 to cancel: ");
             String status = scanner.nextLine().trim().toUpperCase();
             if (status.equals("0")) {
                 return null;
             }
-            if (status.equals("APPROVED") || status.equals("PENDING")) {
+            if (status.equals("APPROVED") || status.equals("PENDING") || status.equals("INACTIVE")) {
                 return status;
             }
-            System.out.println("  Invalid status. Please enter APPROVED or PENDING.");
+            System.out.println("  Invalid status. Please enter APPROVED, PENDING, or INACTIVE.");
         }
     }
 

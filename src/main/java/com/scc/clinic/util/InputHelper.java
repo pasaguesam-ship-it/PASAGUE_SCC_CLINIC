@@ -1,4 +1,4 @@
-package com.scc.clinic.ui;
+package com.scc.clinic.util;
 
 import com.scc.clinic.model.User;
 
@@ -21,6 +21,39 @@ public class InputHelper {
             }
         }
         return input;
+    }
+
+    public String readText(String prompt, int maxLength) {
+        String input = readText(prompt);
+        while (input.length() > maxLength) {
+            System.out.println("  Must be " + maxLength + " characters or less.");
+            input = readText(prompt);
+        }
+        return input;
+    }
+
+    public boolean readYesNo(String prompt) {
+        while (true) {
+            System.out.print(prompt);
+            String input = scanner.nextLine().trim().toUpperCase();
+            if (input.equals("Y")) {
+                return true;
+            }
+            if (input.equals("N")) {
+                return false;
+            }
+            System.out.println("  Please enter Y or N.");
+        }
+    }
+
+    public String readPhone(String prompt) {
+        while (true) {
+            String input = readText(prompt);
+            if (input.matches("09\\d{9}")) {
+                return input;
+            }
+            System.out.println("  Phone number must be 11 digits and start with 09.");
+        }
     }
 
     public int readNumber(String prompt, int min, int max) {

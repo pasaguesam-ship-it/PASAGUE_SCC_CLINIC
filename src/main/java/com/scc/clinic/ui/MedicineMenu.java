@@ -4,6 +4,7 @@ import com.scc.clinic.dao.ActivityLogDao;
 import com.scc.clinic.dao.MedicineDao;
 import com.scc.clinic.model.Medicine;
 import com.scc.clinic.model.User;
+import com.scc.clinic.util.InputHelper;
 
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -34,9 +35,10 @@ public class MedicineMenu {
             System.out.println("  [1] View Medicine List");
             System.out.println("  [2] Add New Medicine");
             System.out.println("  [3] Update Medicine Status");
+            System.out.println("  [4] Restock Medicine");
             System.out.println("  [0] Back");
 
-            int choice = input.readNumber("\nEnter choice: ", 0, 3);
+            int choice = input.readNumber("\nEnter choice: ", 0, 4);
 
             switch (choice) {
                 case 1:
@@ -47,6 +49,9 @@ public class MedicineMenu {
                     break;
                 case 3:
                     updateStatus();
+                    break;
+                case 4:
+                    restockMedicine();
                     break;
                 case 0:
                     running = false;
@@ -168,6 +173,74 @@ public class MedicineMenu {
         input.pause();
     }
 
+    private void restockMedicine() {
+        input.printHeader("RESTOCK MEDICINE");
+        try {
+            List<Medicine> medicines = medicineDao.getAllMedicines();
+            if (medicines.isEmpty()) {
+                System.out.println("  No medicines recorded yet.");
+                input.pause();
+                return;
+            }
+
+            printMedicineTable(medicines);
+
+            System.out.println();
+            int medicineId = input.readNumber("Enter Medicine ID to restock (0 to cancel): ", 0, 99999);
+            if (medicineId == 0) {
+                System.out.println("\nRestock cancelled.");
+                input.pause();
+                return;
+            }
+
+            Medicine target = null;
+            for (Medicine m : medicines) {
+                if (m.id() == medicineId) {
+                    target = m;
+                }
+            }
+
+            if (target == null) {
+                System.out.println("\nMedicine ID " + medicineId + " does not exist.");
+                input.pause();
+                return;
+            }
+
+            if (!target.status().equals("AVAILABLE")) {
+                System.out.println("\n" + target.name() + " is " + target.status() + " and cannot be restocked.");
+                input.pause();
+                return;
+            }
+
+            if (LocalDate.parse(target.expiryDate()).isBefore(LocalDate.now())) {
+                System.out.println("\n" + target.name() + " is past its expiry date and cannot be restocked.");
+                input.pause();
+                return;
+            }
+
+            System.out.println("\nSelected: " + target.name() + " (current stock: " + target.quantity() + " " + target.unit() + ")");
+            int maxAdd = 100000 - target.quantity();
+            if (maxAdd < 1) {
+                System.out.println("\nStock is already at the maximum of 100000.");
+                input.pause();
+                return;
+            }
+            int amount = input.readNumber("Quantity to add (1-" + maxAdd + "): ", 1, maxAdd);
+
+            if (medicineDao.restockMedicine(medicineId, amount)) {
+                int newStock = target.quantity() + amount;
+                activityLogDao.logAction(user.id(), "MEDICINE_RESTOCKED",
+                        "Med #" + medicineId + " +" + amount + " (now " + newStock + ")");
+                System.out.println("\nSuccess! " + target.name() + " now has " + newStock + " " + target.unit() + ".");
+            } else {
+                System.out.println("\nRestock failed. Please try again.");
+            }
+        } catch (SQLException e) {
+            System.out.println("Error: " + e.getMessage());
+        }
+        input.pause();
+    }
+
     private String readValidStatus() {
         while (true) {
             System.out.print("Enter new status (AVAILABLE, EXPIRED, DISPOSED) or 0 to cancel: ");
@@ -194,15 +267,37 @@ public class MedicineMenu {
         }
     }
 
+    private String getAlert(Medicine m) {
+        if (!m.status().equals("AVAILABLE")) {
+            return "-";
+        }
+        LocalDate expiry = LocalDate.parse(m.expiryDate());
+        LocalDate today = LocalDate.now();
+        boolean lowStock = m.quantity() <= m.reorderLevel();
+        if (expiry.isBefore(today)) {
+            return "EXPIRED";
+        }
+        if (!expiry.isAfter(today.plusDays(30)) && lowStock) {
+            return "LOW + NEAR EXP";
+        }
+        if (!expiry.isAfter(today.plusDays(30))) {
+            return "NEAR EXPIRY";
+        }
+        if (lowStock) {
+            return "LOW STOCK";
+        }
+        return "-";
+    }
+
     private void printMedicineTable(List<Medicine> medicines) {
-        String border = "+-------+----------------------+------------+--------+------------+------------+------------+";
+        String border = "+-------+----------------------+------------+--------+------------+------------+------------+----------------+";
         System.out.println(border);
-        System.out.println(String.format("| %-5s | %-20s | %-10s | %-6s | %-10s | %-10s | %-10s |",
-                "ID", "NAME", "DOSAGE", "QTY", "UNIT", "EXPIRY", "STATUS"));
+        System.out.println(String.format("| %-5s | %-20s | %-10s | %-6s | %-10s | %-10s | %-10s | %-14s |",
+                "ID", "NAME", "DOSAGE", "QTY", "UNIT", "EXPIRY", "STATUS", "ALERT"));
         System.out.println(border);
         for (Medicine m : medicines) {
-            System.out.println(String.format("| %-5s | %-20s | %-10s | %-6s | %-10s | %-10s | %-10s |",
-                    m.id(), m.name(), m.dosage(), m.quantity(), m.unit(), m.expiryDate(), m.status()));
+            System.out.println(String.format("| %-5s | %-20s | %-10s | %-6s | %-10s | %-10s | %-10s | %-14s |",
+                    m.id(), m.name(), m.dosage(), m.quantity(), m.unit(), m.expiryDate(), m.status(), getAlert(m)));
         }
         System.out.println(border);
         System.out.println("  Total: " + medicines.size());

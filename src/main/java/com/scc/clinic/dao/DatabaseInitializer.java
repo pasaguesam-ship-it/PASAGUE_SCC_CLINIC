@@ -1,5 +1,8 @@
 package com.scc.clinic.dao;
 
+import com.scc.clinic.util.DateTimeUtil;
+import com.scc.clinic.util.PasswordUtil;
+
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -115,12 +118,13 @@ public class DatabaseInitializer {
         }
 
         PreparedStatement ps = conn.prepareStatement(
-                "INSERT INTO tbl_accounts (a_full_name, a_username, a_password, a_role, a_status) VALUES (?, ?, ?, ?, ?)");
+                "INSERT INTO tbl_accounts (a_full_name, a_username, a_password, a_role, a_status, a_created_at) VALUES (?, ?, ?, ?, ?, ?)");
         ps.setString(1, "System Administrator");
         ps.setString(2, "admin");
-        ps.setString(3, UserDao.hashPassword("admin123"));
+        ps.setString(3, PasswordUtil.hashPassword("admin123"));
         ps.setString(4, "ADMIN");
         ps.setString(5, "APPROVED");
+        ps.setString(6, DateTimeUtil.now());
         ps.executeUpdate();
         ps.close();
     }
